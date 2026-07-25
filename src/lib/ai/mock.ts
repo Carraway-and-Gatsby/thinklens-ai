@@ -30,6 +30,14 @@ const HEDGE_WORDS =
   /\b(might|may|could|likely|tends? to|often|sometimes|generally|in some|depends|unclear|uncertain|not sure|probably|seems|appears)\b/i;
 const COUNTER_WORDS =
   /\b(however|but|although|though|whereas|on the other hand|critics?|opponents?|some (would )?argue|counter|objection|disagree|admittedly|even if|conversely)\b/i;
+/**
+ * Steel-manning without a contrast marker. A learner asked to state the
+ * opposing case often writes the whole answer *as* that case — "the strongest
+ * version is…" — and never needs a "however". Keying only on contrast words
+ * told those answers their counterargument was still in their own framing.
+ */
+const STEELMAN =
+  /\b(strongest|best) (version|point|case|argument)\b|\bthe other side\b|\bopposing (view|case|side|argument)\b|\bsomeone who disagrees\b|\bthey would (say|argue|point)\b|\btheir (view|case|argument|position)\b|\bthe case (for|against)\b|\bin their view\b|\bfrom their (perspective|point of view)\b|\bsteel-?man\b/i;
 const CAUSAL_WORDS =
   /\b(caus(e|es|ed|al|ation)|because|leads? to|results? in|correlat(e|ed|ion)|drives?|due to)\b/i;
 const SPECIFIC = /(\d|%|\bper cent\b|\bpercent\b)/i;
@@ -55,7 +63,7 @@ function signals(answer: string | undefined): Signals {
     words,
     evidence: EVIDENCE_WORDS.test(text),
     hedge: HEDGE_WORDS.test(text),
-    counter: COUNTER_WORDS.test(text),
+    counter: COUNTER_WORDS.test(text) || STEELMAN.test(text),
     causal: CAUSAL_WORDS.test(text),
     specific: SPECIFIC.test(text),
     falsifiable: FALSIFIABLE.test(text),
@@ -859,7 +867,13 @@ function feedbackFor(stepId: StepId, answer: string, seed: number): string {
       break;
 
     case "conclusion":
-      if (s.hedge && s.counter) {
+      // Naming your own falsifier is the strongest close available, with or
+      // without hedging language — check it before the softer branches.
+      if (s.falsifiable) {
+        notes.push(
+          "You closed by naming what would change your mind, which is the hardest and most honest way to end an argument.",
+        );
+      } else if (s.hedge && s.counter) {
         notes.push(
           "Your conclusion holds both sides at once and still says something — that balance is the whole skill.",
         );
